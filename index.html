@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AgileFlow — High-FPS Kanban & Sprint Management Board</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #08080d; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .kanban-col { min-height: 480px; }
+    .dragging { opacity: 0.4; transform: scale(0.98); }
+  </style>
+</head>
+<body class="text-slate-200 min-h-screen p-6 md:p-10">
+  <div class="max-w-7xl mx-auto space-y-8">
+    
+    <!-- Top Navigation / Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-6">
+      <div>
+        <div class="flex items-center gap-2 mono text-xs text-emerald-400 mb-1">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>OPTIMISTIC STATE ENGINE • REACT STATE DECOUPLING</span>
+        </div>
+        <h1 class="text-3xl font-extrabold text-white tracking-tight">AgileFlow</h1>
+        <p class="text-xs text-slate-400 mono mt-1">Engineered by Priyanka Kumari • IIIT Agartala</p>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button onclick="openAddTaskModal()" class="px-4 py-2.5 rounded-xl bg-white text-slate-950 font-bold text-xs hover:bg-slate-200 transition-all flex items-center gap-2">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>New Task Ticket</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Metrics Bar -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs mono">
+      <div class="p-4 rounded-xl bg-white/[0.02] border border-white/5">
+        <span class="text-slate-500 block text-[10px]">TOTAL SPRINT TICKETS</span>
+        <span id="metricTotal" class="text-xl font-bold text-white mt-1 block">0</span>
+      </div>
+      <div class="p-4 rounded-xl bg-white/[0.02] border border-white/5">
+        <span class="text-slate-500 block text-[10px]">IN PROGRESS</span>
+        <span id="metricProgress" class="text-xl font-bold text-sky-400 mt-1 block">0</span>
+      </div>
+      <div class="p-4 rounded-xl bg-white/[0.02] border border-white/5">
+        <span class="text-slate-500 block text-[10px]">IN REVIEW</span>
+        <span id="metricReview" class="text-xl font-bold text-amber-400 mt-1 block">0</span>
+      </div>
+      <div class="p-4 rounded-xl bg-white/[0.02] border border-white/5">
+        <span class="text-slate-500 block text-[10px]">COMPLETED</span>
+        <span id="metricDone" class="text-xl font-bold text-emerald-400 mt-1 block">0</span>
+      </div>
+    </div>
+
+    <!-- Kanban Columns Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      
+      <!-- Backlog -->
+      <div class="rounded-2xl bg-white/[0.02] border border-white/5 p-4 flex flex-col kanban-col" ondragover="allowDrop(event)" ondrop="handleDrop(event, 'backlog')">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/5">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <h3 class="font-bold text-xs uppercase mono text-slate-300">Backlog</h3>
+          </div>
+          <span id="count-backlog" class="text-xs mono px-2 py-0.5 rounded bg-white/5 text-slate-400">0</span>
+        </div>
+        <div id="col-backlog" class="space-y-3 flex-1"></div>
+      </div>
+
+      <!-- In Progress -->
+      <div class="rounded-2xl bg-white/[0.02] border border-white/5 p-4 flex flex-col kanban-col" ondragover="allowDrop(event)" ondrop="handleDrop(event, 'progress')">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/5">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-sky-400"></span>
+            <h3 class="font-bold text-xs uppercase mono text-sky-300">In Progress</h3>
+          </div>
+          <span id="count-progress" class="text-xs mono px-2 py-0.5 rounded bg-sky-500/10 text-sky-400">0</span>
+        </div>
+        <div id="col-progress" class="space-y-3 flex-1"></div>
+      </div>
+
+      <!-- Review -->
+      <div class="rounded-2xl bg-white/[0.02] border border-white/5 p-4 flex flex-col kanban-col" ondragover="allowDrop(event)" ondrop="handleDrop(event, 'review')">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/5">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <h3 class="font-bold text-xs uppercase mono text-amber-300">Review</h3>
+          </div>
+          <span id="count-review" class="text-xs mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-400">0</span>
+        </div>
+        <div id="col-review" class="space-y-3 flex-1"></div>
+      </div>
+
+      <!-- Done -->
+      <div class="rounded-2xl bg-white/[0.02] border border-white/5 p-4 flex flex-col kanban-col" ondragover="allowDrop(event)" ondrop="handleDrop(event, 'done')">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/5">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <h3 class="font-bold text-xs uppercase mono text-emerald-300">Completed</h3>
+          </div>
+          <span id="count-done" class="text-xs mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400">0</span>
+        </div>
+        <div id="col-done" class="space-y-3 flex-1"></div>
+      </div>
+
+    </div>
+
+  </div>
+
+  <!-- Add Task Modal -->
+  <div id="taskModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-[#111118] border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <h3 class="text-base font-bold text-white">Create Sprint Ticket</h3>
+      <input id="taskTitle" type="text" placeholder="Task title (e.g., Integrate JWT refresh token)" class="w-full px-3 py-2 rounded-lg bg-black/50 border border-white/10 text-xs text-white mono">
+      <textarea id="taskDesc" rows="3" placeholder="Description of deliverables..." class="w-full px-3 py-2 rounded-lg bg-black/50 border border-white/10 text-xs text-white"></textarea>
+      
+      <div class="grid grid-cols-2 gap-3 text-xs mono">
+        <div>
+          <label class="block text-[10px] text-slate-500 mb-1">PRIORITY</label>
+          <select id="taskPriority" class="w-full px-2 py-1.5 rounded-lg bg-black/50 border border-white/10 text-slate-300">
+            <option value="high">High Priority</option>
+            <option value="medium" selected>Medium Priority</option>
+            <option value="low">Low Priority</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[10px] text-slate-500 mb-1">STATUS</label>
+          <select id="taskStatus" class="w-full px-2 py-1.5 rounded-lg bg-black/50 border border-white/10 text-slate-300">
+            <option value="backlog">Backlog</option>
+            <option value="progress">In Progress</option>
+            <option value="review">Review</option>
+            <option value="done">Completed</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAddTaskModal()" class="px-4 py-2 rounded-lg bg-white/5 text-xs mono text-slate-300 hover:bg-white/10">Cancel</button>
+        <button onclick="saveTask()" class="px-4 py-2 rounded-lg bg-white text-slate-950 font-bold text-xs mono hover:bg-slate-200">Add to Board</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    lucide.createIcons();
+
+    let tasks = JSON.parse(localStorage.getItem('agileflow_tasks') || '[]');
+
+    // Seed realistic default sprint tasks if empty
+    if (tasks.length === 0) {
+      tasks = [
+        { id: "1", title: "Setup MongoDB Atlas Replica Set", desc: "Configure database cluster and network access whitelist.", priority: "high", status: "done" },
+        { id: "2", title: "Build React Filter Sandbox Component", desc: "Debounced client-side search across API endpoints.", priority: "high", status: "progress" },
+        { id: "3", title: "Implement Express Error Middleware", desc: "Catch unhandled async exceptions and send JSON responses.", priority: "medium", status: "review" },
+        { id: "4", title: "Draft Production CI/CD Workflow", desc: "Automate build verification on pull request creation.", priority: "low", status: "backlog" }
+      ];
+      saveToStorage();
+    }
+
+    function saveToStorage() {
+      localStorage.setItem('agileflow_tasks', JSON.stringify(tasks));
+      renderBoard();
+    }
+
+    function renderBoard() {
+      ['backlog', 'progress', 'review', 'done'].forEach(col => {
+        const container = document.getElementById(`col-${col}`);
+        const colTasks = tasks.filter(t => t.status === col);
+        document.getElementById(`count-${col}`).innerText = colTasks.length;
+
+        container.innerHTML = colTasks.map(task => `
+          <div 
+            draggable="true" 
+            ondragstart="handleDragStart(event, '${task.id}')"
+            ondragend="handleDragEnd(event)"
+            class="p-4 rounded-xl bg-[#0f0f17] border border-white/5 hover:border-white/20 transition-all cursor-grab active:cursor-grabbing space-y-2.5"
+          >
+            <div class="flex items-center justify-between">
+              <span class="px-2 py-0.5 rounded text-[10px] mono font-bold ${
+                task.priority === 'high' ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20' :
+                task.priority === 'medium' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
+                'bg-slate-500/10 text-slate-400 border border-slate-500/20'
+              }">
+                ${task.priority.toUpperCase()}
+              </span>
+              <button onclick="deleteTask('${task.id}')" class="text-slate-600 hover:text-rose-400 text-xs">×</button>
+            </div>
+            <p class="font-medium text-white text-xs leading-snug">${escapeHtml(task.title)}</p>
+            <p class="text-[11px] text-slate-400 leading-relaxed">${escapeHtml(task.desc)}</p>
+            <div class="flex items-center justify-between pt-1 border-t border-white/5 text-[10px] mono text-slate-500">
+              <span>#TICK-${task.id.slice(-4)}</span>
+              <span>Priyanka (Assignee)</span>
+            </div>
+          </div>
+        `).join('');
+      });
+
+      // Update metrics
+      document.getElementById('metricTotal').innerText = tasks.length;
+      document.getElementById('metricProgress').innerText = tasks.filter(t => t.status === 'progress').length;
+      document.getElementById('metricReview').innerText = tasks.filter(t => t.status === 'review').length;
+      document.getElementById('metricDone').innerText = tasks.filter(t => t.status === 'done').length;
+      lucide.createIcons();
+    }
+
+    // Drag and Drop Logic
+    let draggedTaskId = null;
+
+    function handleDragStart(e, id) {
+      draggedTaskId = id;
+      e.target.classList.add('dragging');
+      e.dataTransfer.setData('text/plain', id);
+    }
+
+    function handleDragEnd(e) {
+      e.target.classList.remove('dragging');
+    }
+
+    function allowDrop(e) {
+      e.preventDefault();
+    }
+
+    function handleDrop(e, targetCol) {
+      e.preventDefault();
+      const id = e.dataTransfer.getData('text/plain');
+      const task = tasks.find(t => t.id === id);
+      if (task && task.status !== targetCol) {
+        task.status = targetCol;
+        saveToStorage();
+      }
+    }
+
+    function openAddTaskModal() {
+      document.getElementById('taskModal').classList.remove('hidden');
+    }
+
+    function closeAddTaskModal() {
+      document.getElementById('taskModal').classList.add('hidden');
+    }
+
+    function saveTask() {
+      const title = document.getElementById('taskTitle').value;
+      const desc = document.getElementById('taskDesc').value;
+      const priority = document.getElementById('taskPriority').value;
+      const status = document.getElementById('taskStatus').value;
+
+      if (!title) return alert('Task title is required.');
+
+      tasks.push({
+        id: String(Date.now()),
+        title: title.trim(),
+        desc: desc.trim() || 'No description provided.',
+        priority,
+        status
+      });
+
+      document.getElementById('taskTitle').value = '';
+      document.getElementById('taskDesc').value = '';
+      closeAddTaskModal();
+      saveToStorage();
+    }
+
+    function deleteTask(id) {
+      tasks = tasks.filter(t => t.id !== id);
+      saveToStorage();
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    renderBoard();
+  </script>
+</body>
+</html>
