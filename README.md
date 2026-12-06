@@ -1,29 +1,18 @@
-# AgileFlow — High-FPS Kanban & Sprint Management Board
+# AgileFlow — Kanban & Sprint Management Board
 
-A performance-focused React/JavaScript sprint management interface engineered by **Priyanka Kumari (IIIT Agartala)**.
+Sprint management interface featuring drag-and-drop transitions, search and priority filtering, live column counters, and resilient LocalStorage persistence.
 
----
+## Features
 
-## ⚡ Highlights
-* **Optimistic UI Updates:** Drag-and-drop state transitions with native HTML5 Drag and Drop API.
-* **Metric Computation:** Real-time computation of backlog, in-progress, review, and completion metrics.
-* **Persistence:** LocalStorage fallback caching with instant synchronization.
-* **Component Modularity:** Decoupled board columns, cards, and modal controllers.
+- **Drag-and-Drop Columns:** Move tickets smoothly across Backlog, In Progress, Review, and Completed via native HTML5 Drag and Drop.
+- **Search & Priority Filtering:** Filter tickets in real time by keyword or priority level without mutating saved board metrics.
+- **Resilient Local Persistence:** Safely parses and stores sprint state in LocalStorage with fallback error handling.
+- **Accessible Ticket Modal:** Keyboard `Escape` and backdrop dismiss support with strict input validation.
 
----
+## Usage
 
-## 🚀 How to Run Locally
-Double-click `index.html` to open in Chrome or Edge!
+Open `index.html` in any modern browser or serve statically:
 
----
-
-## 📦 How to Push to GitHub
 ```bash
-cd C:\Users\LENOVO\.gemini\antigravity\scratch\agileflow
-git init
-git add .
-git commit -m "feat: initial commit of AgileFlow Kanban board"
-git branch -M main
-git remote add origin https://github.com/<your-username>/agileflow.git
-git push -u origin main
+npx serve .
 ```

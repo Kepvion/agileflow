@@ -56,6 +56,27 @@
       </div>
     </div>
 
+    <!-- Search & Priority Filter Bar -->
+    <div class="flex flex-col sm:flex-row gap-3 text-xs mono">
+      <input
+        id="taskSearch"
+        type="text"
+        placeholder="Filter tickets by title or description..."
+        oninput="renderBoard()"
+        class="flex-1 px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+      >
+      <select
+        id="priorityFilter"
+        onchange="renderBoard()"
+        class="px-4 py-2.5 rounded-xl bg-[#0d0d14] border border-white/10 text-slate-300 focus:outline-none focus:border-sky-500"
+      >
+        <option value="all">All Priorities</option>
+        <option value="high">High Priority</option>
+        <option value="medium">Medium Priority</option>
+        <option value="low">Low Priority</option>
+      </select>
+    </div>
+
     <!-- Kanban Columns Grid -->
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
       
@@ -112,9 +133,9 @@
   </div>
 
   <!-- Add Task Modal -->
-  <div id="taskModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+  <div id="taskModal" role="dialog" aria-modal="true" aria-labelledby="taskModalHeading" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4" onclick="if (event.target === this) closeAddTaskModal()">
     <div class="bg-[#111118] border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4">
-      <h3 class="text-base font-bold text-white">Create Sprint Ticket</h3>
+      <h3 id="taskModalHeading" class="text-base font-bold text-white">Create Sprint Ticket</h3>
       <input id="taskTitle" type="text" placeholder="Task title (e.g., Integrate JWT refresh token)" class="w-full px-3 py-2 rounded-lg bg-black/50 border border-white/10 text-xs text-white mono">
       <textarea id="taskDesc" rows="3" placeholder="Description of deliverables..." class="w-full px-3 py-2 rounded-lg bg-black/50 border border-white/10 text-xs text-white"></textarea>
       
@@ -148,7 +169,16 @@
   <script>
     lucide.createIcons();
 
-    let tasks = JSON.parse(localStorage.getItem('agileflow_tasks') || '[]');
+    function loadTasks() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem('agileflow_tasks') || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (err) {
+        return [];
+      }
+    }
+
+    let tasks = loadTasks();
 
     // Seed realistic default sprint tasks if empty
     if (tasks.length === 0) {
@@ -162,20 +192,37 @@
     }
 
     function saveToStorage() {
-      localStorage.setItem('agileflow_tasks', JSON.stringify(tasks));
+      try {
+        localStorage.setItem('agileflow_tasks', JSON.stringify(tasks));
+      } catch (err) {
+        // Keep in-memory state working even if storage quota is blocked
+      }
       renderBoard();
     }
 
     function renderBoard() {
+      const query = (document.getElementById('taskSearch')?.value || '').trim().toLowerCase();
+      const priorityFilter = document.getElementById('priorityFilter')?.value || 'all';
+      const visibleTasks = tasks.filter(task => {
+        const matchesPriority = priorityFilter === 'all' || task.priority === priorityFilter;
+        const matchesQuery = !query ||
+          task.title.toLowerCase().includes(query) ||
+          task.desc.toLowerCase().includes(query);
+        return matchesPriority && matchesQuery;
+      });
+
       ['backlog', 'progress', 'review', 'done'].forEach(col => {
         const container = document.getElementById(`col-${col}`);
-        const colTasks = tasks.filter(t => t.status === col);
+        const colTasks = visibleTasks.filter(t => t.status === col);
         document.getElementById(`count-${col}`).innerText = colTasks.length;
 
-        container.innerHTML = colTasks.map(task => `
+        container.innerHTML = colTasks.map(task => {
+          const safeId = escapeHtml(task.id);
+          return `
           <div 
             draggable="true" 
-            ondragstart="handleDragStart(event, '${task.id}')"
+            data-task-id="${safeId}"
+            ondragstart="handleDragStart(event, this.dataset.taskId)"
             ondragend="handleDragEnd(event)"
             class="p-4 rounded-xl bg-[#0f0f17] border border-white/5 hover:border-white/20 transition-all cursor-grab active:cursor-grabbing space-y-2.5"
           >
@@ -185,21 +232,21 @@
                 task.priority === 'medium' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' :
                 'bg-slate-500/10 text-slate-400 border border-slate-500/20'
               }">
-                ${task.priority.toUpperCase()}
+                ${escapeHtml(task.priority).toUpperCase()}
               </span>
-              <button onclick="deleteTask('${task.id}')" class="text-slate-600 hover:text-rose-400 text-xs">×</button>
+              <button type="button" data-delete-id="${safeId}" aria-label="Delete ticket" class="text-slate-600 hover:text-rose-400 text-xs">×</button>
             </div>
             <p class="font-medium text-white text-xs leading-snug">${escapeHtml(task.title)}</p>
             <p class="text-[11px] text-slate-400 leading-relaxed">${escapeHtml(task.desc)}</p>
             <div class="flex items-center justify-between pt-1 border-t border-white/5 text-[10px] mono text-slate-500">
-              <span>#TICK-${task.id.slice(-4)}</span>
+              <span>#TICK-${safeId.slice(-4)}</span>
               <span>Priyanka (Assignee)</span>
             </div>
-          </div>
-        `).join('');
+          </div>`;
+        }).join('');
       });
 
-      // Update metrics
+      // Update overall board metrics
       document.getElementById('metricTotal').innerText = tasks.length;
       document.getElementById('metricProgress').innerText = tasks.filter(t => t.status === 'progress').length;
       document.getElementById('metricReview').innerText = tasks.filter(t => t.status === 'review').length;
@@ -226,7 +273,7 @@
 
     function handleDrop(e, targetCol) {
       e.preventDefault();
-      const id = e.dataTransfer.getData('text/plain');
+      const id = e.dataTransfer.getData('text/plain') || draggedTaskId;
       const task = tasks.find(t => t.id === id);
       if (task && task.status !== targetCol) {
         task.status = targetCol;
@@ -235,16 +282,21 @@
     }
 
     function openAddTaskModal() {
-      document.getElementById('taskModal').classList.remove('hidden');
+      const modal = document.getElementById('taskModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('taskTitle').focus();
     }
 
     function closeAddTaskModal() {
-      document.getElementById('taskModal').classList.add('hidden');
+      const modal = document.getElementById('taskModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
     function saveTask() {
-      const title = document.getElementById('taskTitle').value;
-      const desc = document.getElementById('taskDesc').value;
+      const title = document.getElementById('taskTitle').value.trim();
+      const desc = document.getElementById('taskDesc').value.trim();
       const priority = document.getElementById('taskPriority').value;
       const status = document.getElementById('taskStatus').value;
 
@@ -252,8 +304,8 @@
 
       tasks.push({
         id: String(Date.now()),
-        title: title.trim(),
-        desc: desc.trim() || 'No description provided.',
+        title,
+        desc: desc || 'No description provided.',
         priority,
         status
       });
@@ -269,8 +321,22 @@
       saveToStorage();
     }
 
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-delete-id]');
+      if (btn) deleteTask(btn.dataset.deleteId);
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeAddTaskModal();
+    });
+
     function escapeHtml(str) {
-      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
     renderBoard();
